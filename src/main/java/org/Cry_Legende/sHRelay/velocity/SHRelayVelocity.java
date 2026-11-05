@@ -129,6 +129,11 @@ public final class SHRelayVelocity {
         }
 
         String origin = backend.getServerInfo().getName();
+        // Refus en dur, avant la liste blanche et quel que soit le mode. La commande n'est pas ecrite dans le journal : elle peut porter un code.
+        if (targetsShwebauth(command)) {
+            logger.warn("Commande shwebauth refusee depuis {} (joueur {})", origin, backend.getPlayer().getUsername());
+            return;
+        }
         if (!isAllowed(command)) {
             logger.warn("Commande refusee (hors liste blanche) depuis {} : {}", origin, command);
             return;
@@ -148,6 +153,27 @@ public final class SHRelayVelocity {
         } else {
             logger.warn("Mode SHRelay inconnu \"{}\" depuis {}", mode, origin);
         }
+    }
+
+    /**
+     * La racine "shwebauth" appartient au proxy : un serveur de jeu ne doit pas pouvoir la lancer au nom d'un joueur
+     * ni en console. Insensible a la casse, avec ou sans "/", avec ou sans prefixe "namespace:".
+     */
+    private static boolean targetsShwebauth(String command) {
+        int start = 0;
+        while (start < command.length() && (command.charAt(start) == '/' || Character.isWhitespace(command.charAt(start)))) {
+            start++;
+        }
+        int end = start;
+        while (end < command.length() && !Character.isWhitespace(command.charAt(end))) {
+            end++;
+        }
+        for (String part : command.substring(start, end).toLowerCase(Locale.ROOT).split(":")) {
+            if (part.equals("shwebauth")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

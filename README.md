@@ -16,6 +16,8 @@
 
 Relais de commandes vers le proxy (remplace CommandBrothers)
 
+Le proxy refuse toujours la racine `shwebauth` (sans tenir compte de la casse, avec ou sans `/`, avec ou sans préfixe `namespace:`), en console comme au nom d'un joueur, même si la liste blanche est vide.
+
 Utilisé sur : **Opale · Lobby · Login · Proxy**.
 
 ## Commandes

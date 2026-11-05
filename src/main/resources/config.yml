@@ -5,4 +5,5 @@ enable-queue: true
 queue-limit: 100
 log-relayed: true
 # Vide = tout autorise, comme CommandBrothers.
+# La racine shwebauth est toujours refusee cote proxy, liste blanche ou non (avec ou sans /, avec ou sans prefixe namespace:).
 allowed-commands: []
