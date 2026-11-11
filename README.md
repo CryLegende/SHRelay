@@ -26,6 +26,10 @@ Utilisé sur : **Opale · Lobby · Login · Proxy**.
 |---|---|---|---|
 | `/proxycommand` | `/bungeecommand`, `/bungeec`, `/bungeee`, `/pcmd` | Execute une commande sur la console du proxy | `shrelay.console` |
 | `/proxyplayer` | `/bungeeplayer`, `/bungeep`, `/pplayer` | Execute une commande sur le proxy en tant que joueur | `shrelay.player` |
+| `/shrelay reload` | — | Recharge `config.yml` et `messages.yml` de la plateforme (Paper ou Velocity). Un fichier illisible annule le rechargement : l'ancienne configuration reste active et le fichier fautif est indiqué. La file d'attente en cours est conservée. | `shrelay.admin.reload` |
+| `/shrelay status` | — | Côté Paper : file d'attente. Côté Velocity : liste blanche et journal des commandes relayées. | `shrelay.admin.status` |
+
+`/shrelay` existe sur les serveurs de jeu et sur le proxy ; `/proxycommand` et `/proxyplayer` seulement sur les serveurs de jeu. Sur Velocity les droits s'accordent avec le plugin de permissions du proxy : `shrelay.admin` ou le droit précis.
 
 ## Permissions
 
@@ -33,6 +37,9 @@ Utilisé sur : **Opale · Lobby · Login · Proxy**.
 |---|---|---|
 | `shrelay.console` | Relayer une commande vers la console du proxy | `op` |
 | `shrelay.player` | Relayer une commande executee en son propre nom sur le proxy | `op` |
+| `shrelay.admin` | Toute l'administration (parent de `shrelay.admin.reload` et `shrelay.admin.status`, ne donne ni `shrelay.console` ni `shrelay.player`) | `op` |
+| `shrelay.admin.reload` | Recharger `config.yml` et `messages.yml` | `op` |
+| `shrelay.admin.status` | Voir l'état du relais | `op` |
 
 ## Configuration
 
@@ -40,7 +47,8 @@ Fichiers par défaut repris du serveur (secrets remplacés par `CHANGE_ME`). Cli
 
 <pre>
 plugins/SHRelay/
-└── <a href="src/main/resources/config.yml">config.yml</a>
+├── <a href="src/main/resources/config.yml">config.yml</a>     file d'attente (Paper), liste blanche et journal (Velocity)
+└── <a href="src/main/resources/messages.yml">messages.yml</a>   textes des commandes
 </pre>
 
 ## Compilation

@@ -1,0 +1,24 @@
+# Messages de SHRelay. Codes couleur &. Un message vide n'est pas envoye.
+# Le meme fichier sert cote Paper/Purpur et cote Velocity ; chaque plateforme n'utilise que ses cles.
+# %command% : commande saisie ou relayee, %subcommands% : sous-commandes que l'expediteur peut utiliser,
+# %file% : fichier illisible, %error% : cause.
+
+# /proxycommand et /proxyplayer
+no-permission: "&8&l« &c&lSH &8&l» &7Commande inconnue, essayer autre chose."
+syntax: "&8&l« &b&lSH &8&l» &7Syntaxe : &b/%command% <commande proxy>"
+player-only: "&8&l« &c&lSH &8&l» &7Cette commande doit etre lancee par un joueur."
+relayed: "&8&l« &b&lSH &8&l» &7Commande transmise au proxy : &b%command%"
+
+# /shrelay
+usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shrelay <%subcommands%>&7."
+reloaded: "&7&l« &a&lSH &8&l» &7Configuration et messages &arecharges&7."
+reload-error: "&7&l« &c&lSH &8&l» &cRechargement annule&7, l'ancienne configuration reste active. &f%file% &7: &c%error%"
+
+# /shrelay status. Paper : %queue% (file d'attente), %size% et %limit% (commandes en attente), %channel%.
+status-paper: "&7&l« &e&lSH &8&l» &7SHRelay &e%version% &7: file d'attente &e%queue%&7, &e%size%&7/&e%limit% &7commande(s) en attente, canal &e%channel%&7."
+# Velocity : %allowed% (liste blanche), %log% (journal des commandes relayees).
+status-velocity: "&7&l« &e&lSH &8&l» &7SHRelay &e%version% &7: &e%allowed%&7, journal des commandes relayees &e%log%&7, la racine &eshwebauth &7est toujours refusee."
+status-allowed-all: "toutes les commandes autorisees"
+status-allowed-list: "liste blanche de %count% commande(s)"
+status-on: "active"
+status-off: "desactive"

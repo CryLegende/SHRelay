@@ -1,6 +1,8 @@
 package org.Cry_Legende.sHRelay.velocity;
 
 import com.google.inject.Inject;
+import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.PluginMessageEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
@@ -10,22 +12,20 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.Cry_Legende.sHRelay.core.RelayFiles;
+import org.Cry_Legende.sHRelay.core.RelayMessages;
 import org.Cry_Legende.sHRelay.core.RelayProtocol;
+import org.Cry_Legende.sHRelay.core.RelaySettings;
 import org.slf4j.Logger;
-import org.yaml.snakeyaml.Yaml;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
-import java.io.InputStream;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Cote proxy : recoit les trames de SHRelay et execute la commande, soit en
@@ -34,11 +34,17 @@ import java.util.Set;
 @Plugin(
     id = "shrelay",
     name = "SHRelay",
-    version = "1.0",
+    version = SHRelayVelocity.VERSION,
     description = "Relais de commandes depuis les serveurs de jeu",
     authors = {"Cry_Legende"}
 )
 public final class SHRelayVelocity {
+
+    static final String VERSION = "1.1";
+
+    private static final String ADMIN_PERMISSION = "shrelay.admin";
+    private static final String RELOAD_PERMISSION = "shrelay.admin.reload";
+    private static final String STATUS_PERMISSION = "shrelay.admin.status";
 
     private static final MinecraftChannelIdentifier CHANNEL =
         MinecraftChannelIdentifier.create(RelayProtocol.NAMESPACE, RelayProtocol.NAME);
@@ -47,8 +53,9 @@ public final class SHRelayVelocity {
     private final Logger logger;
     private final Path dataFolder;
 
-    private Set<String> allowedCommands = Set.of();
-    private boolean logRelayed = true;
+    // Remplaces d'un bloc par un reload : les trames des serveurs de jeu sont traitees sur d'autres threads
+    private volatile RelaySettings settings = RelaySettings.of(Map.of(), Map.of());
+    private volatile RelayMessages messages = new RelayMessages(Map.of(), Map.of());
 
     @Inject
     public SHRelayVelocity(ProxyServer proxy, Logger logger, @DataDirectory Path dataFolder) {
@@ -59,50 +66,111 @@ public final class SHRelayVelocity {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
-        loadConfig();
+        // Un fichier illisible n'empeche pas le demarrage : les valeurs du jar servent jusqu'au prochain reload
+        try {
+            settings = RelaySettings.of(RelayFiles.read(dataFolder, "config.yml"), RelayFiles.bundled("config.yml"));
+        } catch (RelayFiles.ReadError e) {
+            logger.error("{} illisible, valeurs du jar utilisees : {}", e.file(), e.detail());
+            settings = RelaySettings.of(Map.of(), RelayFiles.bundled("config.yml"));
+        }
+        try {
+            messages = new RelayMessages(RelayFiles.read(dataFolder, "messages.yml"), RelayFiles.bundled("messages.yml"));
+        } catch (RelayFiles.ReadError e) {
+            logger.error("{} illisible, textes du jar utilises : {}", e.file(), e.detail());
+            messages = new RelayMessages(Map.of(), RelayFiles.bundled("messages.yml"));
+        }
         proxy.getChannelRegistrar().register(CHANNEL);
-        logger.info("SHRelay ecoute sur {} ({}).", CHANNEL.getId(),
-            allowedCommands.isEmpty() ? "toutes commandes autorisees"
-                : allowedCommands.size() + " commande(s) en liste blanche");
+        proxy.getCommandManager().register(
+            proxy.getCommandManager().metaBuilder("shrelay").plugin(this).build(), new AdminCommand());
+        logger.info("SHRelay ecoute sur {} ({}).", CHANNEL.getId(), allowedDescription(settings));
     }
 
-    @SuppressWarnings("unchecked")
-    private void loadConfig() {
-        Path file = dataFolder.resolve("config.yml");
-        try {
-            Files.createDirectories(dataFolder);
-            if (!Files.exists(file)) {
-                try (InputStream in = getClass().getClassLoader().getResourceAsStream("config.yml")) {
-                    if (in != null) {
-                        Files.copy(in, file);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            logger.error("Impossible de preparer config.yml", e);
+    private static String allowedDescription(RelaySettings current) {
+        return current.allowedCommands().isEmpty() ? "toutes commandes autorisees"
+            : current.allowedCommands().size() + " commande(s) en liste blanche";
+    }
+
+    /** /shrelay : reload et status. */
+    private final class AdminCommand implements SimpleCommand {
+
+        /** Le noeud precis, ou son parent shrelay.admin (Velocity ne deduit pas les enfants du parent). */
+        private boolean has(CommandSource source, String permission) {
+            return source.hasPermission(permission) || source.hasPermission(ADMIN_PERMISSION);
         }
 
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            Object loaded = new Yaml().load(reader);
-            if (loaded instanceof Map<?, ?> map) {
-                Map<String, Object> root = (Map<String, Object>) map;
-                Object log = root.get("log-relayed");
-                if (log instanceof Boolean b) {
-                    logRelayed = b;
-                }
-                Object allowed = root.get("allowed-commands");
-                if (allowed instanceof List<?> list) {
-                    Set<String> set = new HashSet<>();
-                    for (Object o : list) {
-                        if (o != null) {
-                            set.add(String.valueOf(o).trim().toLowerCase(Locale.ROOT));
-                        }
-                    }
-                    allowedCommands = Set.copyOf(set);
-                }
+        private List<String> allowed(CommandSource source) {
+            List<String> allowed = new ArrayList<>();
+            if (has(source, RELOAD_PERMISSION)) allowed.add("reload");
+            if (has(source, STATUS_PERMISSION)) allowed.add("status");
+            return allowed;
+        }
+
+        private void send(CommandSource source, String key, String... replacements) {
+            String text = messages.get(key, replacements);
+            if (!text.isEmpty()) {
+                source.sendMessage(LegacyComponentSerializer.legacyAmpersand().deserialize(text));
             }
-        } catch (Exception e) {
-            logger.error("config.yml illisible, liste blanche desactivee", e);
+        }
+
+        @Override
+        public void execute(Invocation invocation) {
+            CommandSource source = invocation.source();
+            List<String> allowed = allowed(source);
+            if (allowed.isEmpty()) {
+                send(source, "no-permission");
+                return;
+            }
+            String[] args = invocation.arguments();
+            String sub = args.length == 1 ? args[0].toLowerCase(Locale.ROOT) : "";
+            if (!allowed.contains(sub)) {
+                send(source, "usage", "%subcommands%", String.join("|", allowed));
+                return;
+            }
+            if (sub.equals("reload")) {
+                reload(source);
+            } else {
+                RelaySettings current = settings;
+                String allowedText = current.allowedCommands().isEmpty() ? messages.get("status-allowed-all")
+                    : messages.get("status-allowed-list", "%count%", String.valueOf(current.allowedCommands().size()));
+                send(source, "status-velocity", "%version%", VERSION, "%allowed%", allowedText,
+                    "%log%", messages.get(current.logRelayed() ? "status-on" : "status-off"));
+            }
+        }
+
+        /**
+         * Relit config.yml et messages.yml. Les deux fichiers sont lus avant tout remplacement : si l'un est illisible,
+         * l'ancienne configuration reste active, liste blanche comprise.
+         */
+        private void reload(CommandSource source) {
+            RelaySettings loaded;
+            RelayMessages loadedMessages;
+            try {
+                loaded = RelaySettings.of(RelayFiles.read(dataFolder, "config.yml"), RelayFiles.bundled("config.yml"));
+                loadedMessages = new RelayMessages(RelayFiles.read(dataFolder, "messages.yml"), RelayFiles.bundled("messages.yml"));
+            } catch (RelayFiles.ReadError e) {
+                logger.error("Reload annule, {} illisible : {}", e.file(), e.detail());
+                send(source, "reload-error", "%file%", e.file(), "%error%", e.detail());
+                return;
+            }
+            settings = loaded;
+            messages = loadedMessages;
+            logger.info("SHRelay recharge ({}).", allowedDescription(loaded));
+            send(source, "reloaded");
+        }
+
+        @Override
+        public List<String> suggest(Invocation invocation) {
+            String[] args = invocation.arguments();
+            if (args.length > 1) {
+                return List.of();
+            }
+            String input = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+            return allowed(invocation.source()).stream().filter(name -> name.startsWith(input)).toList();
+        }
+
+        @Override
+        public boolean hasPermission(Invocation invocation) {
+            return !allowed(invocation.source()).isEmpty();
         }
     }
 
@@ -128,25 +196,26 @@ public final class SHRelayVelocity {
             return;
         }
 
+        RelaySettings current = settings;
         String origin = backend.getServerInfo().getName();
         // Refus en dur, avant la liste blanche et quel que soit le mode. La commande n'est pas ecrite dans le journal : elle peut porter un code.
         if (targetsShwebauth(command)) {
             logger.warn("Commande shwebauth refusee depuis {} (joueur {})", origin, backend.getPlayer().getUsername());
             return;
         }
-        if (!isAllowed(command)) {
+        if (!isAllowed(current, command)) {
             logger.warn("Commande refusee (hors liste blanche) depuis {} : {}", origin, command);
             return;
         }
 
         if (RelayProtocol.MODE_PLAYER.equals(mode)) {
             Player player = backend.getPlayer();
-            if (logRelayed) {
+            if (current.logRelayed()) {
                 logger.info("[{}] {} > {}", origin, player.getUsername(), command);
             }
             proxy.getCommandManager().executeAsync(player, command);
         } else if (RelayProtocol.MODE_CONSOLE.equals(mode)) {
-            if (logRelayed) {
+            if (current.logRelayed()) {
                 logger.info("[{}] console > {}", origin, command);
             }
             proxy.getCommandManager().executeAsync(proxy.getConsoleCommandSource(), command);
@@ -179,11 +248,11 @@ public final class SHRelayVelocity {
     /**
      * Liste blanche vide = tout autorise (comportement de CommandBrothers).
      */
-    private boolean isAllowed(String command) {
-        if (allowedCommands.isEmpty()) {
+    private static boolean isAllowed(RelaySettings current, String command) {
+        if (current.allowedCommands().isEmpty()) {
             return true;
         }
         String root = command.trim().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        return allowedCommands.contains(root);
+        return current.allowedCommands().contains(root);
     }
 }

@@ -1,9 +1,39 @@
-# SHRelay - remplace CommandBrothers
-#   /proxycommand <cmd>  alias bungeecommand, bungeec, bungeee  -> console proxy
-#   /proxyplayer  <cmd>  alias bungeeplayer, bungeep            -> au nom du joueur
+# SHRelay - relais de commandes serveur de jeu -> proxy (remplace CommandBrothers)
+# Le meme jar se met cote Paper/Purpur et cote Velocity ; chaque plateforme ne lit que les cles qui la concernent.
+#
+# Commandes (Paper/Purpur) :
+#   /proxycommand <cmd>  alias bungeecommand, bungeec, bungeee, pcmd  -> console proxy        shrelay.console
+#   /proxyplayer  <cmd>  alias bungeeplayer, bungeep, pplayer         -> au nom du joueur     shrelay.player
+# Commande d'administration (Paper/Purpur et Velocity) :
+#   /shrelay reload   Recharge config.yml et messages.yml de la plateforme. Un fichier illisible annule le
+#                     rechargement : l'ancienne configuration reste active et le fichier fautif est indique.
+#                     La file d'attente en cours est conservee.                                shrelay.admin.reload
+#   /shrelay status   Cote Paper : file d'attente. Cote Velocity : liste blanche.             shrelay.admin.status
+#
+# Permissions : shrelay.console et shrelay.player (op par defaut) ; shrelay.admin donne reload et status
+# (op par defaut, ne donne ni shrelay.console ni shrelay.player). Sur Velocity, les droits s'accordent avec le
+# plugin de permissions du proxy : shrelay.admin ou le droit precis.
+# Les textes des commandes sont dans messages.yml.
+
+# ------------------------- cote Paper / Purpur -----------------------------
+
+# Le plugin messaging a besoin d'un joueur connecte pour porter le message.
+# Si personne n'est en ligne, la commande est gardee et partira au prochain join.
 enable-queue: true
+# Nombre maximum de commandes gardees en file (les plus anciennes sautent), 1 au minimum.
 queue-limit: 100
+
+# ---------------------------- cote Velocity --------------------------------
+
+# Journaliser chaque commande relayee (origine, auteur, commande).
 log-relayed: true
-# Vide = tout autorise, comme CommandBrothers.
+
+# Liste blanche des commandes acceptees par le proxy. Vide = tout est accepte, comme le faisait CommandBrothers.
 # La racine shwebauth est toujours refusee cote proxy, liste blanche ou non (avec ou sans /, avec ou sans prefixe namespace:).
+# Un serveur de jeu compromis peut sinon executer n'importe quoi sur la console du proxy. Pour ne relayer que
+# /premium et /cracked :
+#
+# allowed-commands:
+#   - premium
+#   - cracked
 allowed-commands: []

@@ -1,11 +1,14 @@
 package org.Cry_Legende.sHRelay.bukkit;
 
+import org.Cry_Legende.sHRelay.core.RelayFiles;
+import org.Cry_Legende.sHRelay.core.RelayMessages;
 import org.Cry_Legende.sHRelay.core.RelayProtocol;
+import org.Cry_Legende.sHRelay.core.RelaySettings;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -15,7 +18,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Cote serveur de jeu : expose les commandes de relais et pousse la trame vers
@@ -24,33 +31,46 @@ import java.util.Deque;
  * Remplace CommandBrothers (/bungeecommand et /bungeeplayer), dont les alias
  * sont conserves pour ne rien casser dans les configs existantes.
  */
-public final class SHRelayBukkit extends JavaPlugin implements Listener, CommandExecutor {
+public final class SHRelayBukkit extends JavaPlugin implements Listener, TabExecutor {
+
+    private static final String RELOAD_PERMISSION = "shrelay.admin.reload";
+    private static final String STATUS_PERMISSION = "shrelay.admin.status";
 
     /**
      * Trames en attente quand aucun joueur n'est connecte pour les porter.
      */
     private final Deque<byte[]> queue = new ArrayDeque<>();
-    private boolean enableQueue;
-    private int queueLimit;
+    private RelaySettings settings;
+    private RelayMessages messages;
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-        this.enableQueue = getConfig().getBoolean("enable-queue", true);
-        // au moins 1 : avec 0 ou une valeur négative, la file vide lèverait une exception à chaque commande
-        this.queueLimit = Math.max(1, getConfig().getInt("queue-limit", 100));
+        // Un fichier illisible n'empeche pas le demarrage : les valeurs du jar servent jusqu'au prochain reload
+        try {
+            settings = RelaySettings.of(RelayFiles.read(getDataFolder().toPath(), "config.yml"), RelayFiles.bundled("config.yml"));
+        } catch (RelayFiles.ReadError e) {
+            getLogger().severe(e.file() + " illisible, valeurs du jar utilisees : " + e.detail());
+            settings = RelaySettings.of(Map.of(), RelayFiles.bundled("config.yml"));
+        }
+        try {
+            messages = new RelayMessages(RelayFiles.read(getDataFolder().toPath(), "messages.yml"), RelayFiles.bundled("messages.yml"));
+        } catch (RelayFiles.ReadError e) {
+            getLogger().severe(e.file() + " illisible, textes du jar utilises : " + e.detail());
+            messages = new RelayMessages(Map.of(), RelayFiles.bundled("messages.yml"));
+        }
 
         getServer().getMessenger().registerOutgoingPluginChannel(this, RelayProtocol.CHANNEL);
         getServer().getPluginManager().registerEvents(this, this);
 
-        for (String name : new String[]{"proxycommand", "proxyplayer"}) {
+        for (String name : new String[]{"proxycommand", "proxyplayer", "shrelay"}) {
             var command = getCommand(name);
             if (command != null) {
                 command.setExecutor(this);
+                command.setTabCompleter(this);
             }
         }
         getLogger().info("SHRelay actif sur le canal " + RelayProtocol.CHANNEL
-            + (enableQueue ? " (file d'attente activee)" : ""));
+            + (settings.enableQueue() ? " (file d'attente activee)" : ""));
     }
 
     @Override
@@ -58,21 +78,27 @@ public final class SHRelayBukkit extends JavaPlugin implements Listener, Command
         getServer().getMessenger().unregisterOutgoingPluginChannel(this);
     }
 
-    private static void send(CommandSender to, String message) {
-        to.sendMessage(ChatColor.translateAlternateColorCodes('&', message));
+    private void send(CommandSender to, String key, String... replacements) {
+        String text = messages.get(key, replacements);
+        if (!text.isEmpty()) {
+            to.sendMessage(ChatColor.translateAlternateColorCodes('&', text));
+        }
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("shrelay")) {
+            return onAdminCommand(sender, args);
+        }
         boolean asPlayer = command.getName().equalsIgnoreCase("proxyplayer");
         String permission = asPlayer ? "shrelay.player" : "shrelay.console";
 
         if (!sender.hasPermission(permission)) {
-            send(sender, "&8&l« &c&lSH &8&l» &7Commande inconnue, essayer autre chose.");
+            send(sender, "no-permission");
             return true;
         }
         if (args.length == 0) {
-            send(sender, "&8&l« &b&lSH &8&l» &7Syntaxe : &b/" + label + " <commande proxy>");
+            send(sender, "syntax", "%command%", command.getName().toLowerCase(Locale.ROOT));
             return true;
         }
 
@@ -86,7 +112,7 @@ public final class SHRelayBukkit extends JavaPlugin implements Listener, Command
             // Le proxy execute au nom du joueur qui porte le message : il faut
             // donc que ce soit ce joueur-la qui l'envoie.
             if (!(sender instanceof Player player)) {
-                send(sender, "&8&l« &c&lSH &8&l» &7Cette commande doit etre lancee par un joueur.");
+                send(sender, "player-only");
                 return true;
             }
             sent = dispatch(player, RelayProtocol.MODE_PLAYER, proxyCommand);
@@ -97,8 +123,71 @@ public final class SHRelayBukkit extends JavaPlugin implements Listener, Command
             return true; // déjà signalé en console : on ne confirme pas une transmission qui n'a pas eu lieu
         }
 
-        send(sender, "&8&l« &b&lSH &8&l» &7Commande transmise au proxy : &b" + proxyCommand);
+        send(sender, "relayed", "%command%", proxyCommand);
         return true;
+    }
+
+    /** Les sous-commandes de /shrelay que l'expediteur a le droit d'utiliser. */
+    private static List<String> allowed(CommandSender sender) {
+        List<String> allowed = new ArrayList<>();
+        if (sender.hasPermission(RELOAD_PERMISSION)) allowed.add("reload");
+        if (sender.hasPermission(STATUS_PERMISSION)) allowed.add("status");
+        return allowed;
+    }
+
+    private boolean onAdminCommand(CommandSender sender, String[] args) {
+        List<String> allowed = allowed(sender);
+        if (allowed.isEmpty()) {
+            send(sender, "no-permission");
+            return true;
+        }
+        String sub = args.length == 1 ? args[0].toLowerCase(Locale.ROOT) : "";
+        if (!allowed.contains(sub)) {
+            send(sender, "usage", "%subcommands%", String.join("|", allowed));
+            return true;
+        }
+        if (sub.equals("reload")) {
+            reloadFiles(sender);
+        } else {
+            send(sender, "status-paper", "%version%", getDescription().getVersion(),
+                "%queue%", messages.get(settings.enableQueue() ? "status-on" : "status-off"),
+                "%size%", String.valueOf(queue.size()), "%limit%", String.valueOf(settings.queueLimit()),
+                "%channel%", RelayProtocol.CHANNEL);
+        }
+        return true;
+    }
+
+    /**
+     * Relit config.yml et messages.yml. Les deux fichiers sont lus avant tout remplacement : si l'un est illisible,
+     * l'ancienne configuration reste active. La file en attente est conservee.
+     */
+    private void reloadFiles(CommandSender sender) {
+        RelaySettings loaded;
+        RelayMessages loadedMessages;
+        try {
+            loaded = RelaySettings.of(RelayFiles.read(getDataFolder().toPath(), "config.yml"), RelayFiles.bundled("config.yml"));
+            loadedMessages = new RelayMessages(RelayFiles.read(getDataFolder().toPath(), "messages.yml"), RelayFiles.bundled("messages.yml"));
+        } catch (RelayFiles.ReadError e) {
+            getLogger().severe("Reload annule, " + e.file() + " illisible : " + e.detail());
+            send(sender, "reload-error", "%file%", e.file(), "%error%", e.detail());
+            return;
+        }
+        settings = loaded;
+        messages = loadedMessages;
+        // Une limite plus basse garde les commandes les plus recentes
+        while (queue.size() > loaded.queueLimit()) {
+            queue.removeFirst();
+        }
+        send(sender, "reloaded");
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (command.getName().equalsIgnoreCase("shrelay") && args.length == 1) {
+            String input = args[0].toLowerCase(Locale.ROOT);
+            return allowed(sender).stream().filter(name -> name.startsWith(input)).toList();
+        }
+        return List.of();
     }
 
     /**
@@ -116,8 +205,8 @@ public final class SHRelayBukkit extends JavaPlugin implements Listener, Command
         }
 
         if (sender == null) {
-            if (enableQueue) {
-                if (queue.size() >= queueLimit) {
+            if (settings.enableQueue()) {
+                if (queue.size() >= settings.queueLimit()) {
                     queue.removeFirst();
                     getLogger().warning("File de relais pleine, la plus ancienne commande est abandonnee.");
                 }

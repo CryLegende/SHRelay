@@ -17,6 +17,11 @@ commands:
     usage: /proxyplayer <commande>
     aliases: [bungeeplayer, bungeep, pplayer]
     permission: shrelay.player
+  shrelay:
+    description: Administration de SHRelay.
+    usage: /<command> <reload|status>
+    # Une sous-commande se delegue seule : la commande est ouverte a qui a l'un de ces droits
+    permission: shrelay.admin.reload;shrelay.admin.status
 
 permissions:
   shrelay.console:
@@ -24,4 +29,16 @@ permissions:
     default: op
   shrelay.player:
     description: Relayer une commande executee en son propre nom sur le proxy
+    default: op
+  shrelay.admin:
+    description: Toute l'administration de SHRelay (ne donne ni shrelay.console ni shrelay.player)
+    default: op
+    children:
+      shrelay.admin.reload: true
+      shrelay.admin.status: true
+  shrelay.admin.reload:
+    description: Recharger config.yml et messages.yml
+    default: op
+  shrelay.admin.status:
+    description: Voir l'etat du relais (file d'attente, liste blanche)
     default: op
