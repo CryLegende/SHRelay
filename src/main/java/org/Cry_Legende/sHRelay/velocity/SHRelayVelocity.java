@@ -35,7 +35,7 @@ import java.util.Map;
     id = "shrelay",
     name = "SHRelay",
     version = SHRelayVelocity.VERSION,
-    description = "Relais de commandes depuis les serveurs de jeu",
+    description = "Relais de commandes des serveurs de jeu vers le proxy",
     authors = {"Cry_Legende"}
 )
 public final class SHRelayVelocity {
@@ -246,7 +246,7 @@ public final class SHRelayVelocity {
     }
 
     /**
-     * Liste blanche vide = tout autorise (comportement de CommandBrothers).
+     * Liste blanche vide = tout autorise (tout est relaye).
      */
     private static boolean isAllowed(RelaySettings current, String command) {
         if (current.allowedCommands().isEmpty()) {

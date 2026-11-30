@@ -3,7 +3,7 @@ version: '${project.version}'
 main: org.Cry_Legende.sHRelay.bukkit.SHRelayBukkit
 api-version: '1.13'
 author: Cry_Legende
-description: Relais de commandes vers le proxy (remplace CommandBrothers)
+description: Relais de commandes des serveurs de jeu vers le proxy
 folia-supported: false
 
 commands:

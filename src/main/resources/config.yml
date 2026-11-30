@@ -1,4 +1,4 @@
-# SHRelay - relais de commandes serveur de jeu -> proxy (remplace CommandBrothers)
+# SHRelay - relais de commandes serveur de jeu -> proxy
 # Le meme jar se met cote Paper/Purpur et cote Velocity ; chaque plateforme ne lit que les cles qui la concernent.
 #
 # Commandes (Paper/Purpur) :
@@ -28,7 +28,7 @@ queue-limit: 100
 # Journaliser chaque commande relayee (origine, auteur, commande).
 log-relayed: true
 
-# Liste blanche des commandes acceptees par le proxy. Vide = tout est accepte, comme le faisait CommandBrothers.
+# Liste blanche des commandes acceptees par le proxy. Vide = tout est accepte.
 # La racine shwebauth est toujours refusee cote proxy, liste blanche ou non (avec ou sans /, avec ou sans prefixe namespace:).
 # Un serveur de jeu compromis peut sinon executer n'importe quoi sur la console du proxy. Pour ne relayer que
 # /premium et /cracked :

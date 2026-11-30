@@ -4,7 +4,7 @@
 
 # SHRelay
 
-*Relais de commandes vers le proxy (remplace CommandBrothers)*
+*Relais de commandes des serveurs de jeu vers le proxy*
 
 <img src="https://img.shields.io/badge/Paper%20%C2%B7%20Bungee%20%C2%B7%20Velocity-26.3-f2a900?style=for-the-badge" alt="Paper · Bungee · Velocity 26.3"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale%20%C2%B7%20Lobby%20%C2%B7%20Login%20%C2%B7%20Proxy-3aa655?style=for-the-badge" alt="SkyHand Opale · Lobby · Login · Proxy">
 
@@ -14,7 +14,7 @@
 
 ## Présentation
 
-Relais de commandes vers le proxy (remplace CommandBrothers)
+Relais de commandes des serveurs de jeu vers le proxy
 
 Le proxy refuse toujours la racine `shwebauth` (sans tenir compte de la casse, avec ou sans `/`, avec ou sans préfixe `namespace:`), en console comme au nom d'un joueur, même si la liste blanche est vide.
 

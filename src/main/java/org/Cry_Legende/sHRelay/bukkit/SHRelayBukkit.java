@@ -28,8 +28,8 @@ import java.util.Map;
  * Cote serveur de jeu : expose les commandes de relais et pousse la trame vers
  * le proxy via la connexion d'un joueur.
  * <p>
- * Remplace CommandBrothers (/bungeecommand et /bungeeplayer), dont les alias
- * sont conserves pour ne rien casser dans les configs existantes.
+ * Les alias de /proxycommand et /proxyplayer (/bungeecommand, /bungeeplayer...) sont conserves
+ * pour ne rien casser dans les configs existantes.
  */
 public final class SHRelayBukkit extends JavaPlugin implements Listener, TabExecutor {
 
