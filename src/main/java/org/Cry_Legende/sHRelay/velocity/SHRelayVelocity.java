@@ -40,7 +40,7 @@ import java.util.Map;
 )
 public final class SHRelayVelocity {
 
-    static final String VERSION = "1.1";
+    static final String VERSION = "1.2";
 
     private static final String ADMIN_PERMISSION = "shrelay.admin";
     private static final String RELOAD_PERMISSION = "shrelay.admin.reload";
@@ -68,13 +68,13 @@ public final class SHRelayVelocity {
     public void onProxyInitialize(ProxyInitializeEvent event) {
         // Un fichier illisible n'empeche pas le demarrage : les valeurs du jar servent jusqu'au prochain reload
         try {
-            settings = RelaySettings.of(RelayFiles.read(dataFolder, "config.yml"), RelayFiles.bundled("config.yml"));
+            settings = RelaySettings.of(RelayFiles.read(dataFolder, "config.yml", logger::info, logger::warn), RelayFiles.bundled("config.yml"));
         } catch (RelayFiles.ReadError e) {
             logger.error("{} illisible, valeurs du jar utilisees : {}", e.file(), e.detail());
             settings = RelaySettings.of(Map.of(), RelayFiles.bundled("config.yml"));
         }
         try {
-            messages = new RelayMessages(RelayFiles.read(dataFolder, "messages.yml"), RelayFiles.bundled("messages.yml"));
+            messages = new RelayMessages(RelayFiles.read(dataFolder, "messages.yml", logger::info, logger::warn), RelayFiles.bundled("messages.yml"));
         } catch (RelayFiles.ReadError e) {
             logger.error("{} illisible, textes du jar utilises : {}", e.file(), e.detail());
             messages = new RelayMessages(Map.of(), RelayFiles.bundled("messages.yml"));
@@ -145,8 +145,8 @@ public final class SHRelayVelocity {
             RelaySettings loaded;
             RelayMessages loadedMessages;
             try {
-                loaded = RelaySettings.of(RelayFiles.read(dataFolder, "config.yml"), RelayFiles.bundled("config.yml"));
-                loadedMessages = new RelayMessages(RelayFiles.read(dataFolder, "messages.yml"), RelayFiles.bundled("messages.yml"));
+                loaded = RelaySettings.of(RelayFiles.read(dataFolder, "config.yml", logger::info, logger::warn), RelayFiles.bundled("config.yml"));
+                loadedMessages = new RelayMessages(RelayFiles.read(dataFolder, "messages.yml", logger::info, logger::warn), RelayFiles.bundled("messages.yml"));
             } catch (RelayFiles.ReadError e) {
                 logger.error("Reload annule, {} illisible : {}", e.file(), e.detail());
                 send(source, "reload-error", "%file%", e.file(), "%error%", e.detail());

@@ -47,13 +47,13 @@ public final class SHRelayBukkit extends JavaPlugin implements Listener, TabExec
     public void onEnable() {
         // Un fichier illisible n'empeche pas le demarrage : les valeurs du jar servent jusqu'au prochain reload
         try {
-            settings = RelaySettings.of(RelayFiles.read(getDataFolder().toPath(), "config.yml"), RelayFiles.bundled("config.yml"));
+            settings = RelaySettings.of(RelayFiles.read(getDataFolder().toPath(), "config.yml", getLogger()::info, getLogger()::warning), RelayFiles.bundled("config.yml"));
         } catch (RelayFiles.ReadError e) {
             getLogger().severe(e.file() + " illisible, valeurs du jar utilisees : " + e.detail());
             settings = RelaySettings.of(Map.of(), RelayFiles.bundled("config.yml"));
         }
         try {
-            messages = new RelayMessages(RelayFiles.read(getDataFolder().toPath(), "messages.yml"), RelayFiles.bundled("messages.yml"));
+            messages = new RelayMessages(RelayFiles.read(getDataFolder().toPath(), "messages.yml", getLogger()::info, getLogger()::warning), RelayFiles.bundled("messages.yml"));
         } catch (RelayFiles.ReadError e) {
             getLogger().severe(e.file() + " illisible, textes du jar utilises : " + e.detail());
             messages = new RelayMessages(Map.of(), RelayFiles.bundled("messages.yml"));
@@ -149,7 +149,7 @@ public final class SHRelayBukkit extends JavaPlugin implements Listener, TabExec
         if (sub.equals("reload")) {
             reloadFiles(sender);
         } else {
-            send(sender, "status-paper", "%version%", getDescription().getVersion(),
+            send(sender, "status-paper", "%version%", getPluginMeta().getVersion(),
                 "%queue%", messages.get(settings.enableQueue() ? "status-on" : "status-off"),
                 "%size%", String.valueOf(queue.size()), "%limit%", String.valueOf(settings.queueLimit()),
                 "%channel%", RelayProtocol.CHANNEL);
@@ -165,8 +165,8 @@ public final class SHRelayBukkit extends JavaPlugin implements Listener, TabExec
         RelaySettings loaded;
         RelayMessages loadedMessages;
         try {
-            loaded = RelaySettings.of(RelayFiles.read(getDataFolder().toPath(), "config.yml"), RelayFiles.bundled("config.yml"));
-            loadedMessages = new RelayMessages(RelayFiles.read(getDataFolder().toPath(), "messages.yml"), RelayFiles.bundled("messages.yml"));
+            loaded = RelaySettings.of(RelayFiles.read(getDataFolder().toPath(), "config.yml", getLogger()::info, getLogger()::warning), RelayFiles.bundled("config.yml"));
+            loadedMessages = new RelayMessages(RelayFiles.read(getDataFolder().toPath(), "messages.yml", getLogger()::info, getLogger()::warning), RelayFiles.bundled("messages.yml"));
         } catch (RelayFiles.ReadError e) {
             getLogger().severe("Reload annule, " + e.file() + " illisible : " + e.detail());
             send(sender, "reload-error", "%file%", e.file(), "%error%", e.detail());

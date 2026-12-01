@@ -4,15 +4,18 @@ import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Lecture stricte de config.yml et messages.yml, commune à Paper et à Velocity : un fichier illisible lève une
- * erreur au lieu de donner une configuration vide en silence. Le fichier manquant est créé depuis le jar.
+ * erreur au lieu de donner une configuration vide en silence. Le fichier manquant est créé depuis le jar, et chaque
+ * option du jar absente du fichier du serveur y est ajoutée avec ses commentaires (voir {@link FusionYaml}).
  */
 public final class RelayFiles {
 
@@ -40,8 +43,11 @@ public final class RelayFiles {
     private RelayFiles() {
     }
 
-    /** Le fichier du dossier du plugin (créé depuis le jar s'il manque). */
-    public static Map<?, ?> read(Path dataFolder, String name) throws ReadError {
+    /**
+     * Le fichier du dossier du plugin (créé depuis le jar s'il manque), complété par les options nouvelles du jar.
+     * {@code info} reçoit la liste des options ajoutées, {@code warning} la raison d'un ajout impossible.
+     */
+    public static Map<?, ?> read(Path dataFolder, String name, Consumer<String> info, Consumer<String> warning) throws ReadError {
         Path file = dataFolder.resolve(name);
         try {
             if (!Files.exists(file)) {
@@ -52,9 +58,29 @@ public final class RelayFiles {
                     }
                 }
             }
-            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                return asMap(new Yaml().load(reader));
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
+                text = text.substring(1);
             }
+            Map<?, ?> loaded = asMap(new Yaml().load(text));
+            String jar = bundledText(name);
+            if (jar == null) {
+                return loaded;
+            }
+            FusionYaml.Resultat fusion = FusionYaml.completer(text, jar, List.of());
+            if (fusion.erreur != null) {
+                warning.accept(name + " : options nouvelles non ajoutées (" + fusion.erreur + "), leurs valeurs du jar s'appliquent.");
+            } else if (!fusion.ajouts.isEmpty()) {
+                try {
+                    Files.writeString(file, fusion.texte, StandardCharsets.UTF_8,
+                        StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+                    loaded = asMap(new Yaml().load(fusion.texte));
+                    info.accept(name + " : " + fusion.ajouts.size() + " option(s) ajoutée(s) : " + String.join(", ", fusion.ajouts));
+                } catch (IOException e) {
+                    warning.accept(name + " : écriture impossible (" + e.getMessage() + "), les valeurs du jar s'appliquent aux options nouvelles.");
+                }
+            }
+            return loaded;
         } catch (IOException | RuntimeException e) {
             throw new ReadError(name, e);
         }
@@ -62,13 +88,18 @@ public final class RelayFiles {
 
     /** La copie du jar seule ; vide si elle est absente ou illisible. */
     public static Map<?, ?> bundled(String name) {
-        try (InputStream in = RelayFiles.class.getClassLoader().getResourceAsStream(name)) {
-            if (in == null) {
-                return Map.of();
-            }
-            return asMap(new Yaml().load(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+        try {
+            String text = bundledText(name);
+            return text == null ? Map.of() : asMap(new Yaml().load(text));
         } catch (IOException | RuntimeException e) {
             return Map.of();
+        }
+    }
+
+    /** Texte de la copie du jar, ou null si elle est absente. */
+    private static String bundledText(String name) throws IOException {
+        try (InputStream in = RelayFiles.class.getClassLoader().getResourceAsStream(name)) {
+            return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
