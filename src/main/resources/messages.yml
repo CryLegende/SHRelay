@@ -20,5 +20,10 @@ status-paper: "&7&l« &e&lSH &8&l» &7SHRelay &e%version% &7: file d'attente &e%
 status-velocity: "&7&l« &e&lSH &8&l» &7SHRelay &e%version% &7: &e%allowed%&7, journal des commandes relayees &e%log%&7, la racine &eshwebauth &7est toujours refusee."
 status-allowed-all: "toutes les commandes autorisees"
 status-allowed-list: "liste blanche de %count% commande(s)"
+# Ligne envoyee apres status-velocity : %console% = regle du mode console.
+status-velocity-console: "&7&l« &e&lSH &8&l» &7Mode console (/proxycommand) : &e%console%&7."
+status-console-same: "comme la liste blanche"
+status-console-none: "refuse"
+status-console-list: "%count% commande(s) autorisee(s)"
 status-on: "active"
 status-off: "desactive"

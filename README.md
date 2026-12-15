@@ -16,6 +16,8 @@
 
 Relais de commandes des serveurs de jeu vers le proxy
 
+Côté proxy, deux listes blanches règlent ce qui passe : `allowed-commands` (vide = tout) et `allowed-console-commands` pour le mode console (`"*"` = comme `allowed-commands`, `[]` = mode console refusé, sinon seules ses racines). Fermer le mode console empêche un serveur de jeu compromis (compte op volé, commande console injectée) de piloter la console du proxy ; le mode joueur ne donne que les droits proxy du joueur. Une commande refusée est écrite dans le journal du proxy avec son mode et son serveur d'origine.
+
 Le proxy refuse toujours la racine `shwebauth` (sans tenir compte de la casse, avec ou sans `/`, avec ou sans préfixe `namespace:`), en console comme au nom d'un joueur, même si la liste blanche est vide.
 
 Utilisé sur : **Opale · Lobby · Login · Proxy**.
@@ -27,7 +29,7 @@ Utilisé sur : **Opale · Lobby · Login · Proxy**.
 | `/proxycommand` | `/bungeecommand`, `/bungeec`, `/bungeee`, `/pcmd` | Execute une commande sur la console du proxy | `shrelay.console` |
 | `/proxyplayer` | `/bungeeplayer`, `/bungeep`, `/pplayer` | Execute une commande sur le proxy en tant que joueur | `shrelay.player` |
 | `/shrelay reload` | — | Recharge `config.yml` et `messages.yml` de la plateforme (Paper ou Velocity). Un fichier illisible annule le rechargement : l'ancienne configuration reste active et le fichier fautif est indiqué. La file d'attente en cours est conservée. | `shrelay.admin.reload` |
-| `/shrelay status` | — | Côté Paper : file d'attente. Côté Velocity : liste blanche et journal des commandes relayées. | `shrelay.admin.status` |
+| `/shrelay status` | — | Côté Paper : file d'attente. Côté Velocity : liste blanche, règle du mode console et journal des commandes relayées. | `shrelay.admin.status` |
 
 `/shrelay` existe sur les serveurs de jeu et sur le proxy ; `/proxycommand` et `/proxyplayer` seulement sur les serveurs de jeu. Sur Velocity les droits s'accordent avec le plugin de permissions du proxy : `shrelay.admin` ou le droit précis.
 
@@ -47,7 +49,7 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 
 <pre>
 plugins/SHRelay/
-├── <a href="src/main/resources/config.yml">config.yml</a>     file d'attente (Paper), liste blanche et journal (Velocity)
+├── <a href="src/main/resources/config.yml">config.yml</a>     file d'attente (Paper), listes blanches et journal (Velocity)
 └── <a href="src/main/resources/messages.yml">messages.yml</a>   textes des commandes
 </pre>
 

@@ -37,3 +37,12 @@ log-relayed: true
 #   - premium
 #   - cracked
 allowed-commands: []
+
+# Commandes acceptees en mode console (/proxycommand : la console du proxy les execute, avec tous les droits).
+#   "*"           = le mode console suit allowed-commands (comportement d'avant la 1.3).
+#   liste vide [] = le mode console est refuse.
+#   liste         = seules ces racines passent en console ; allowed-commands ne regle alors que le mode joueur.
+# Un mode console ferme empeche un serveur de jeu compromis (op, compte vole, commande console injectee)
+# d'agir sur la console du proxy ; le mode joueur, lui, ne donne que les droits proxy du joueur.
+allowed-console-commands:
+  - "*"

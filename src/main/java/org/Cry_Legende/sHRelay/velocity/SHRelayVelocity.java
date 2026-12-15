@@ -40,7 +40,7 @@ import java.util.Map;
 )
 public final class SHRelayVelocity {
 
-    static final String VERSION = "1.2";
+    static final String VERSION = "1.3.0";
 
     private static final String ADMIN_PERMISSION = "shrelay.admin";
     private static final String RELOAD_PERMISSION = "shrelay.admin.reload";
@@ -86,8 +86,12 @@ public final class SHRelayVelocity {
     }
 
     private static String allowedDescription(RelaySettings current) {
-        return current.allowedCommands().isEmpty() ? "toutes commandes autorisees"
+        String allowed = current.allowedCommands().isEmpty() ? "toutes commandes autorisees"
             : current.allowedCommands().size() + " commande(s) en liste blanche";
+        String console = current.consoleFollowsAllowed() ? "mode console comme la liste blanche"
+            : current.consoleCommands().isEmpty() ? "mode console refuse"
+            : "mode console : " + current.consoleCommands().size() + " commande(s)";
+        return allowed + ", " + console;
     }
 
     /** /shrelay : reload et status. */
@@ -134,6 +138,10 @@ public final class SHRelayVelocity {
                     : messages.get("status-allowed-list", "%count%", String.valueOf(current.allowedCommands().size()));
                 send(source, "status-velocity", "%version%", VERSION, "%allowed%", allowedText,
                     "%log%", messages.get(current.logRelayed() ? "status-on" : "status-off"));
+                String consoleText = current.consoleFollowsAllowed() ? messages.get("status-console-same")
+                    : current.consoleCommands().isEmpty() ? messages.get("status-console-none")
+                    : messages.get("status-console-list", "%count%", String.valueOf(current.consoleCommands().size()));
+                send(source, "status-velocity-console", "%console%", consoleText);
             }
         }
 
@@ -203,8 +211,13 @@ public final class SHRelayVelocity {
             logger.warn("Commande shwebauth refusee depuis {} (joueur {})", origin, backend.getPlayer().getUsername());
             return;
         }
-        if (!isAllowed(current, command)) {
-            logger.warn("Commande refusee (hors liste blanche) depuis {} : {}", origin, command);
+        if (!RelayProtocol.MODE_PLAYER.equals(mode) && !RelayProtocol.MODE_CONSOLE.equals(mode)) {
+            logger.warn("Mode SHRelay inconnu \"{}\" depuis {}", mode, origin);
+            return;
+        }
+        if (!current.allows(mode, command)) {
+            logger.warn("Commande refusee (hors liste blanche, mode {}) depuis {} : {}",
+                RelayProtocol.MODE_CONSOLE.equals(mode) ? "console" : "joueur", origin, command);
             return;
         }
 
@@ -214,13 +227,11 @@ public final class SHRelayVelocity {
                 logger.info("[{}] {} > {}", origin, player.getUsername(), command);
             }
             proxy.getCommandManager().executeAsync(player, command);
-        } else if (RelayProtocol.MODE_CONSOLE.equals(mode)) {
+        } else {
             if (current.logRelayed()) {
                 logger.info("[{}] console > {}", origin, command);
             }
             proxy.getCommandManager().executeAsync(proxy.getConsoleCommandSource(), command);
-        } else {
-            logger.warn("Mode SHRelay inconnu \"{}\" depuis {}", mode, origin);
         }
     }
 
@@ -245,14 +256,4 @@ public final class SHRelayVelocity {
         return false;
     }
 
-    /**
-     * Liste blanche vide = tout autorise (tout est relaye).
-     */
-    private static boolean isAllowed(RelaySettings current, String command) {
-        if (current.allowedCommands().isEmpty()) {
-            return true;
-        }
-        String root = command.trim().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        return current.allowedCommands().contains(root);
-    }
 }
