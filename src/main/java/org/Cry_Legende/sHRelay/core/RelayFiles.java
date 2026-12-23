@@ -62,7 +62,7 @@ public final class RelayFiles {
             if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
                 text = text.substring(1);
             }
-            Map<?, ?> loaded = asMap(new Yaml().load(text));
+            Map<?, ?> loaded = asMap(new Yaml().load(FusionYaml.lecteur(text)));
             String jar = bundledText(name);
             if (jar == null) {
                 return loaded;
@@ -74,7 +74,7 @@ public final class RelayFiles {
                 try {
                     Files.writeString(file, fusion.texte, StandardCharsets.UTF_8,
                         StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-                    loaded = asMap(new Yaml().load(fusion.texte));
+                    loaded = asMap(new Yaml().load(FusionYaml.lecteur(fusion.texte)));
                     info.accept(name + " : " + fusion.ajouts.size() + " option(s) ajoutée(s) : " + String.join(", ", fusion.ajouts));
                 } catch (IOException e) {
                     warning.accept(name + " : écriture impossible (" + e.getMessage() + "), les valeurs du jar s'appliquent aux options nouvelles.");
@@ -90,7 +90,7 @@ public final class RelayFiles {
     public static Map<?, ?> bundled(String name) {
         try {
             String text = bundledText(name);
-            return text == null ? Map.of() : asMap(new Yaml().load(text));
+            return text == null ? Map.of() : asMap(new Yaml().load(FusionYaml.lecteur(text)));
         } catch (IOException | RuntimeException e) {
             return Map.of();
         }
